@@ -51,7 +51,7 @@ cursor --install-extension akitogo.cursor-token-usage
 
 #### 从 VSIX 安装
 
-1. 当前源码版本可按[从源码构建](#从源码构建)生成 `cursor-token-usage-1.1.4.vsix`；若对应版本已发布，也可从 [Releases](https://github.com/Akito-Go/Cursor-Token-Usage/releases) 获取
+1. 当前源码版本可按[从源码构建](#从源码构建)生成 `cursor-token-usage-1.1.5.vsix`；若对应版本已发布，也可从 [Releases](https://github.com/Akito-Go/Cursor-Token-Usage/releases) 获取
 2. 拖进 Cursor，或 `Cmd+Shift+P`（Windows：`Ctrl+Shift+P`）→ `Extensions: Install from VSIX...`
 3. 执行 `Developer: Reload Window`
 
@@ -81,9 +81,7 @@ cursor --install-extension akitogo.cursor-token-usage
 
 ### 操作界面
 
-<img src="image/zh.png" alt="Cursor Token Usage 用量概览（局部截图）" width="760" />
-
-上图仅展示用量概览；使用趋势、模型用量与最近消耗可在实际面板中向下滚动查看。
+<img src="image/zh.png" alt="Cursor Token Usage 1.1.5 详情面板" width="760" />
 
 状态栏悬停会显示进度条（模型池或套餐内金额）、简短的按模型表、重置倒计时，以及打开详情和刷新的链接。区块之间用分割线隔开。
 
@@ -93,13 +91,19 @@ cursor --install-extension akitogo.cursor-token-usage
 
 进度条：绿 < 40%、黄 < 80%、橙 ≥ 80%、红 ≥ 100%。用量 ≥ 80% 状态栏警告底色，≥ 100% 错误底色。
 
-面板按钮：刷新、设置 Session Token、状态栏位置、配置提醒、配置金额提醒、连接诊断。
+面板工具栏保留等高的**刷新**与**设置**按钮。设置菜单用细线分隔常规设置、提醒与诊断，右侧细箭头提示展开状态，配色跟随 Cursor 主题；支持 Tab 切换，Esc 返回设置按钮，点击外部或执行操作后收起。
+
+刷新时显示忙碌状态并合并重复请求；刷新期间打开详情，仍按详情模式分页补拉历史。工具栏显示数据获取时间；通过面板刷新按钮操作后恢复滚动位置和按钮焦点，并保留有效的筛选条件。
+
+首屏仅保留**请求数、已知费用、本周期 Token**，统计口径收进悬停提示，不受趋势筛选影响；事件费用不等于最终账单。额度数据缺失时使用中性的 `(?)`，不会按零用量显示“额度宽裕”。历史不完整时，趋势中的无记录日期为未知值，曲线在缺口处断开；已知日期的费用浮层仍会标明缺价数量。曲线使用保形插值，不产生额外峰谷或负消费。
+
+改变筛选后显示**清除筛选**，可恢复本周期日期、全部额度池和模型，并保留指标选择。模型名称是可聚焦按钮，可用 Tab / Enter 操作，模型明细也支持焦点查看与 Esc 关闭。**查看每日数据**采用灰色文字、细箭头和分隔线作为折叠入口，展开后文字加深、箭头转向；提供与趋势相同筛选范围的数据表，最多显示 400 天，超过时提示缩小日期范围。趋势标题保留「所选范围内的每日用量」，模型区保留点击筛选的短提示，其余统计口径通过悬停查看。窄分栏下模型名称单独一行，表格可横向滚动；系统启用减少动态效果时关闭过渡与平滑滚动。
 
 **今日消费**和**额度提醒**默认收起，把更多空间留给使用趋势。点击标题即可展开或收起，也可用 Tab 聚焦后按 Enter／空格操作。收起后仍展示关键金额、Token、额度进度及数据不完整／提醒暂停提示。两个区块各自保存本机展开状态，刷新、关闭重开面板及重载 Cursor 后都会恢复。
 
-面板最大可用宽度为 1,000 px，趋势图高度为 300 px，会随面板宽度重绘并调整日期标签密度。收起今日或额度提醒，或调整面板大小时，会保留日期、模型、用量池和指标。费用指标仅在至少一条事件返回大于 0 的美分时绘制。
+面板最大可用宽度为 1,000 px；趋势图随面板宽度重绘并调整日期标签密度。收起今日或额度提醒，或调整面板大小时，会保留日期、模型、用量池和指标。费用指标仅在至少一条事件返回大于 0 的美分时绘制。
 
-趋势图是输入、输出、缓存堆叠柱，上面叠一条合计折线。用量可选全部、Cursor Models（Grok、Composer、Auto）或 Other Models（Claude、GPT、Gemini 这类第三方模型），指标可选 Token、请求数或费用。日期轴默认铺开当前账单周期。使用趋势、模型用量和最近消耗固定展开；用量、指标、分类和导出留在卡片标题上。套餐卡片旁边仍是 C / O 和重置倒计时。外环是 Other Models，内环是 Cursor Models。环心是颜文字，跟着两份额度里较高的一边变化：40% 以下 `(^_^)`，80% 以下 `(・_・)`，100% 以下 `(>_<)`，超过 100% 是 `(×_×)`。鼠标停在表情上会看到对应说明。企业账号如果接口只返回套餐内已用美元和上限，环是单环，环心仍用这套颜文字，额度按已用金额相对上限的百分比在 50%、80%、100% 提醒，状态栏显示已用金额和上限。接口如果同时返回两份额度百分比，则和个人版一样是双环。
+趋势图是输入、输出、缓存堆叠柱，上面叠一条合计曲线。用量可选全部、Cursor Models（Grok、Composer、Auto）或 Other Models（Claude、GPT、Gemini 这类第三方模型），指标可选 Token、请求数或费用。日期轴默认铺开当前账单周期。使用趋势、模型用量和最近消耗固定展开；用量、指标、分类和导出留在卡片标题上。套餐卡片以 C / O 单行展示已用百分比，全称与内外环关系可悬停查看；数字下方以「重置倒计时：9天11小时」的格式显示实际剩余时间。页头展示套餐和账单周期日期。外环是 Other Models，内环是 Cursor Models。环心是颜文字，跟着两份额度里较高的一边变化：40% 以下 `(^_^)`，80% 以下 `(・_・)`，100% 以下 `(>_<)`，超过 100% 是 `(×_×)`。鼠标停在表情上会看到对应说明。企业账号如果接口只返回套餐内已用美元和上限，环是单环，环心仍用这套颜文字，额度按已用金额相对上限的百分比在 50%、80%、100% 提醒，状态栏显示已用金额和上限。接口如果同时返回两份额度百分比，则和个人版一样是双环。
 
 ### 配置
 
@@ -111,12 +115,12 @@ cursor --install-extension akitogo.cursor-token-usage
 | `cursorTokenUsage.pollingInterval` | 30 | 轮询间隔（秒，5–300） |
 | `cursorTokenUsage.showStatusBar` | true | 是否显示状态栏 |
 | `cursorTokenUsage.statusBarAlignment` | `right` | 状态栏位置：`left` / `right` |
-| `cursorTokenUsage.alertEnabled` | true | 启用用量变化提醒 |
+| `cursorTokenUsage.alertEnabled` | true | 用量变化、额度档位与金额提醒的总开关 |
 | `cursorTokenUsage.alertItems` | `newSession` `overallSpending` `cursorModels` `otherModels` `totalTokens` | 监控项 |
 | `cursorTokenUsage.alertThreshold.newSession` | 2 | 单次轮询新增调用数 |
 | `cursorTokenUsage.alertThreshold.overallSpending` | 1 | 套餐内花费变化（$） |
-| `cursorTokenUsage.alertThreshold.cursorModels` | 10 | Cursor Models 池变化（%） |
-| `cursorTokenUsage.alertThreshold.otherModels` | 10 | Other Models 池变化（%） |
+| `cursorTokenUsage.alertThreshold.cursorModels` | 10 | Cursor Models 池变化（百分点） |
+| `cursorTokenUsage.alertThreshold.otherModels` | 10 | Other Models 池变化（百分点） |
 | `cursorTokenUsage.alertThreshold.onDemandSpending` | 1 | On-Demand 花费变化（$） |
 | `cursorTokenUsage.alertThreshold.totalTokens` | 100000 | Token 总量变化 |
 
@@ -135,10 +139,10 @@ cursor --install-extension akitogo.cursor-token-usage
 
 ### 用量提醒
 
-1. 命令面板 → **Configure Usage Alerts**，或详情面板里的提醒按钮
-2. 开启提醒 → 选监控项 → 设阈值
+1. 命令面板 → **Configure Usage Alerts**，或详情面板 → **设置 → 配置用量提醒**
+2. 按需选择**暂停所有提醒／恢复所有提醒**、监控项和阈值
 3. 可监控：新增调用、套餐内花费、Cursor Models %、Other Models %、On-Demand 花费、Token 总量
-4. 阈值 `0` 表示任何正向增长都提醒
+4. 阈值 `0` 表示任何正向增长都提醒；输入框按监控项标明请求数、USD、百分点或 Token，拒绝空值、非有限数、负数及大于 `1e12` 的值
 
 > 阈值看的是同一账号、同一账单周期内**连续两次成功轮询之间的正向增长**，不是累计或绝对上限。例如 `onDemandSpending = 1.0`：这两次轮询之间 On-Demand 增加 $1.00 或以上才触发。
 
@@ -148,13 +152,13 @@ cursor --install-extension akitogo.cursor-token-usage
 
 ### 额度提醒、今日消费与连接诊断
 
-**额度提醒：** 个人账号展开后看到 Cursor Models 和 Other Models 的额度百分比。每一份各自在 50%、80%、100% 提醒一次，不需要设置美元金额。某一份额度没有百分比时不提醒。点击 **配置金额提醒**，或在命令面板执行同名命令，仍可另设一笔美元提醒：选择 **On-Demand（按需费用，默认）** 或 **套餐内用量**，再输入最多两位小数的美元金额。这是两种独立的接口金额，不会相加；`0` 只关闭这笔金额提醒。`alertEnabled` 总开关同时控制额度提醒和金额提醒。
+**额度提醒：** 个人账号展开后看到 Cursor Models 和 Other Models 的额度百分比。每一份各自在 50%、80%、100% 提醒一次，不需要设置美元金额。某一份额度没有百分比时不提醒。点击 **设置 → 配置金额提醒**，或在命令面板执行同名命令，仍可另设一笔美元提醒：选择 **On-Demand（按需费用，默认）** 或 **套餐内用量**，再输入最多两位小数的美元金额。这是两种独立的接口金额，不会相加；`0` 只关闭这笔金额提醒。`alertEnabled` 总开关同时控制额度提醒和金额提醒。
 
 额度百分比和金额提醒都按账单周期的当前值检查。50%、80%、100% 的提醒记录在重载后保留；一次轮询跨过多个档位时，只提醒最高档，并将较低档标记为已达到。两份额度各自记档，互不影响。金额提醒低于当前金额时，可能立即提醒。账号、账单周期、金额或口径变化后使用独立记录。本机最多保留最近 100 组配置的哈希标识和已达到档位，不在该记录中保存会话 Token。所选美元金额缺失或周期日期无效时，不发这笔金额提醒；额度百分比仍照常提醒。
 
 **今日消费：** 面板展示今日费用、Token、请求数和按 Token 排序的前三个模型。按本机时区确定“今天”，范围限于当前账单周期及最近获取的快照；状态栏悬停也可查看今日 Token 和请求数。卡片只累加事件接口返回的正数美分。当天加总为 0 时显示「接口未返回费用」。没有任何费用字段时仍显示「暂无费用数据」。部分请求缺价或历史不完整时会标注，事件费用可能与最终账单不同。刷新详情可补拉历史并更新卡片。
 
-**连接诊断：** 点击面板里的 **连接诊断**，或在命令面板执行 **查看连接诊断**。输出报告包括最近使用的认证来源（本机会话／手动 Token／不可用）、最近尝试和成功获取时间、汇总／事件／模型接口结果、连续失败次数、当前轮询间隔及缓存历史完整性。不展示 Token、Cookie 或原始账号 ID，也不会发送报告。诊断是当前状态的快照；刷新用量后重新打开可查看更新结果，轮询超时时部分接口状态可能未知。
+**连接诊断：** 点击面板里的 **设置 → 连接诊断**，或在命令面板执行 **查看连接诊断**。输出报告包括最近使用的认证来源（本机会话／手动 Token／不可用）、最近尝试和成功获取时间、汇总／事件／模型接口结果、连续失败次数、当前轮询间隔及缓存历史完整性。不展示 Token、Cookie 或原始账号 ID，也不会发送报告。诊断是当前状态的快照；刷新用量后重新打开可查看更新结果，轮询超时时部分接口状态可能未知。
 
 ### 常见问题
 
@@ -191,12 +195,24 @@ cursor --install-extension akitogo.cursor-token-usage
 ```bash
 npm install
 npm test
-npx @vscode/vsce package --no-dependencies
+mkdir -p vsix
+npx @vscode/vsce package --no-dependencies --out vsix/cursor-token-usage-1.1.5.vsix
 ```
 
 `npm test` 会先编译，再运行基于模拟接口的回归测试，不访问真实 Cursor 账号。打包前也会自动编译，安装包不包含测试文件。
 
-当前版本生成 `cursor-token-usage-1.1.4.vsix`，安装后执行 **Developer: Reload Window**。本地构建不会发布到 Open VSX 或 GitHub Releases。
+当前版本生成 `cursor-token-usage-1.1.5.vsix`，安装后执行 **Developer: Reload Window**。本地构建不会发布到 Open VSX 或 GitHub Releases。
+
+### 更新说明（1.1.5）
+
+- 首屏保留三张统计卡片和单行 C / O 额度；顶部展示套餐与账单周期，额度下方显示「重置倒计时：…」，全称和内外环关系支持悬停及键盘查看
+- 明确请求数、已知费用、本周期 Token 的统计口径；未知额度不再当作零用量，缺失费用不显示为 `$0.00`，历史不完整时缺失日期仍为未知
+- 趋势线改为保形曲线，经过真实每日数据点，不产生额外峰谷或负值，遇到未知日期断开；保留堆叠柱和三种指标
+- 工具栏精简为等高的刷新与设置按钮；设置菜单分组、细箭头、悬停与焦点反馈随主题适配，支持 Esc 和点击外部关闭
+- 刷新显示忙碌状态并合并重复请求；刷新中打开详情仍补拉历史，面板刷新后恢复滚动位置与按钮焦点，并保留有效筛选
+- 恢复趋势与模型区的简短说明；清除筛选仅在条件变化后出现，每日数据表使用低强调的折叠入口，模型按钮支持键盘筛选和焦点明细
+- 改善窄分栏、表格局部横向滚动和减少动态效果适配；提醒配置明确暂停／恢复、增长量及单位，并校验阈值边界
+- 同步中英文市场简介、使用说明和当前界面示例；51 项回归测试覆盖数据缺失、刷新竞争、曲线边界和周期展示等行为
 
 ### 更新说明（1.1.4）
 
@@ -333,7 +349,7 @@ cursor --install-extension akitogo.cursor-token-usage
 
 ### From a VSIX
 
-1. For this source version, build `cursor-token-usage-1.1.4.vsix` using [Build from Source](#build-from-source), or obtain the matching version from [Releases](https://github.com/Akito-Go/Cursor-Token-Usage/releases) if published
+1. For this source version, build `cursor-token-usage-1.1.5.vsix` using [Build from Source](#build-from-source), or obtain the matching version from [Releases](https://github.com/Akito-Go/Cursor-Token-Usage/releases) if published
 2. Drag it into Cursor, or `Cmd+Shift+P` (Windows: `Ctrl+Shift+P`) → `Extensions: Install from VSIX...`
 3. Run `Developer: Reload Window`
 
@@ -363,13 +379,11 @@ To copy the cookie: open [cursor.com](https://cursor.com) → DevTools → Appli
 
 ## UI
 
-<img src="image/en.png" alt="Cursor Token Usage usage overview (cropped screenshot)" width="760" />
-
-Usage overview shown above. Scroll in the actual panel for trends, model totals, and recent events.
+<img src="image/en.png" alt="Cursor Token Usage 1.1.5 details panel" width="760" />
 
 The status-bar hover shows progress bars for the active pools or included spend, a short by-model table, the reset countdown, and links to open details or refresh. Dividers separate those blocks.
 
-The trend chart stacks input, output, and cache, with a line over the total. Usage can be all, Cursor Models (Grok, Composer, Auto), or Other Models (third-party models such as Claude, GPT, and Gemini), and the metric can be tokens, requests, or cost. The date axis defaults to the current billing cycle. Usage trend, Model usage, and recent usage stay expanded; the usage, metric, category, and export controls stay in each card header. Request count, API cost, and total tokens sit at the top right of the page. The included-usage card shows C and O beside a double ring: the outer arc is Other Models, the inner arc is Cursor Models. The center kaomoji follows the higher pool: `(^_^)` under 40%, `(・_・)` under 80%, `(>_<)` under 100%, and `(×_×)` after 100%. Hover the face for the matching note. When a Team or Enterprise summary returns included dollars and a limit instead of the two pool percents, the ring stays a single arc, the center still uses this kaomoji, and allowance alerts use that included-spend percent at 50%, 80% and 100%. The status bar shows the dollar amounts. If that summary also returns the two pool percents, the card matches the individual double ring.
+The trend chart stacks input, output, and cache, with a line over the total. Usage can be all, Cursor Models (Grok, Composer, Auto), or Other Models (third-party models such as Claude, GPT, and Gemini), and the metric can be tokens, requests, or cost. The date axis defaults to the current billing cycle. Usage trend, Model usage, and recent usage stay expanded; the usage, metric, category, and export controls stay in each card header. Request count, API cost, and total tokens sit at the top right of the page. The header shows the billing period; the reset countdown (for example, “Reset in: 9d 11h”) sits below the allowance percentages. The included-usage card shows C / O percentages on one line, with full pool names and ring mapping in tooltips: the outer arc is Other Models, the inner arc is Cursor Models. The center kaomoji follows the higher pool: `(^_^)` under 40%, `(・_・)` under 80%, `(>_<)` under 100%, and `(×_×)` after 100%. Hover the face for the matching note. When a Team or Enterprise summary returns included dollars and a limit instead of the two pool percents, the ring stays a single arc, the center still uses this kaomoji, and allowance alerts use that included-spend percent at 50%, 80% and 100%. The status bar shows the dollar amounts. If that summary also returns the two pool percents, the card matches the individual double ring.
 
 Recent usage is a table of the latest rows (`displayCount`, default 5): time, model, kind, tokens, and cost. The category menu defaults to **All**. **Models** and **Automation** (such as Grok BOT) are split before that limit, so automation rows do not hide later model usage. **Export CSV** writes every fetched event, not only the visible rows. Cells that spreadsheets would treat as formulas are prefixed. A positive per-request amount from the events API is shown in dollars. A missing amount or an explicit zero is labeled “API did not return a cost”. Expanding the same row in the sidebar shows that cost. Included spend, On-Demand, and the amount alert still show `$0.00` when the summary API reports zero.
 
@@ -377,11 +391,17 @@ Model usage is a share bar. The metric control switches the bar among tokens, re
 
 Bar colors: green < 40%, yellow < 80%, orange ≥ 80%, red ≥ 100%. Usage ≥ 80% tints the status bar warning; ≥ 100% tints it error.
 
-Panel buttons: Refresh, Set Session Token, status bar side, Configure Alerts, Configure Amount Alert, Connection Diagnostics.
+The toolbar keeps **Refresh** and **Settings** at the same height. Settings groups general actions, alerts and diagnostics with thin separators and a small disclosure arrow, using the Cursor theme. Tab navigates the controls; Escape returns focus to Settings; clicking outside or choosing an action closes the menu.
+
+Refresh shows a busy state and coalesces repeated requests. Opening details during a refresh still attempts a paginated history fetch. The toolbar shows when data was fetched. Refreshing with the panel button restores its focus and scroll position while preserving valid filters.
+
+The overview shows **Requests, Known cost, and Cycle tokens**, with scope details in a tooltip, independently of trend filters. Event cost is not the final bill. Missing allowances use a neutral `(?)`, not a comfortable zero-usage face. In incomplete history, dates without fetched records are unknown and break the trend line; cost tooltips report missing prices. Shape-preserving cubic interpolation avoids artificial peaks, dips and negative consumption.
+
+**Clear filters** appears when filters change and restores the cycle date range, all pools and all models while retaining the selected metric. Model names are native buttons supporting keyboard activation and focus-based details; Escape dismisses model details. **View daily data** uses a muted disclosure row, a thin arrow and a separator; its text becomes stronger and the arrow turns when expanded. The table follows the trend filters and is bounded to 400 days, with a notice for longer ranges. Short subtitles explain the daily trend and model filtering; detailed scope notes stay in tooltips. Narrow panels stack model names and allow tables to scroll horizontally. Reduced-motion preferences disable transitions and smooth scrolling.
 
 **Today** and **Allowance alerts** are collapsed by default to keep the trend chart prominent. Click either heading (or focus it with Tab and press Enter/Space) to expand or collapse it. Collapsed summaries retain key amounts, tokens, allowance progress and partial-data/paused-alert indicators. Each section's state is saved locally and restored after refresh, reopening the panel or reloading Cursor.
 
-The panel uses up to 1,000 px of available width. The trend chart is 300 px tall and redraws to fit the panel; date-label density adapts to its width. Collapsing Today or Allowance alerts, or resizing the panel, preserves the selected dates, model, usage pool and metric. The cost metric only draws when at least one event cost is greater than zero. Background polls update the status bar and panel status banners while preserving the chart and date selection. Fetch errors appear immediately in an open panel; after recovery, a banner asks you to Refresh for current details.
+The panel uses up to 1,000 px of available width. The trend chart redraws to fit the panel, with date-label density adapting to its width. Collapsing Today or Allowance alerts, or resizing the panel, preserves the selected dates, model, usage pool and metric. The cost metric only draws when at least one event cost is greater than zero. Background polls update the status bar and panel status banners while preserving the chart and date selection. Fetch errors appear immediately in an open panel; after recovery, a banner asks you to Refresh for current details.
 
 ## Configuration
 
@@ -393,12 +413,12 @@ The panel uses up to 1,000 px of available width. The trend chart is 300 px tall
 | `cursorTokenUsage.pollingInterval` | 30 | Poll interval in seconds (5–300) |
 | `cursorTokenUsage.showStatusBar` | true | Show the status bar item |
 | `cursorTokenUsage.statusBarAlignment` | `right` | Status bar side: `left` / `right` |
-| `cursorTokenUsage.alertEnabled` | true | Enable usage-change alerts |
+| `cursorTokenUsage.alertEnabled` | true | Master switch for usage-change, allowance and amount alerts |
 | `cursorTokenUsage.alertItems` | `newSession` `overallSpending` `cursorModels` `otherModels` `totalTokens` | Metrics to watch |
 | `cursorTokenUsage.alertThreshold.newSession` | 2 | New usage requests in one poll |
 | `cursorTokenUsage.alertThreshold.overallSpending` | 1 | Included spend change ($) |
-| `cursorTokenUsage.alertThreshold.cursorModels` | 10 | Cursor Models pool change (%) |
-| `cursorTokenUsage.alertThreshold.otherModels` | 10 | Other Models pool change (%) |
+| `cursorTokenUsage.alertThreshold.cursorModels` | 10 | Cursor Models pool change (percentage points) |
+| `cursorTokenUsage.alertThreshold.otherModels` | 10 | Other Models pool change (percentage points) |
 | `cursorTokenUsage.alertThreshold.onDemandSpending` | 1 | On-demand spend change ($) |
 | `cursorTokenUsage.alertThreshold.totalTokens` | 100000 | Total tokens change |
 
@@ -417,10 +437,10 @@ The panel uses up to 1,000 px of available width. The trend chart is 300 px tall
 
 ## Usage Alerts
 
-1. Command Palette → **Configure Usage Alerts**, or the Alerts button in the details panel
-2. Enable alerts → pick metrics → set thresholds
+1. Command Palette → **Configure Usage Alerts**, or **Settings → Configure Usage Alerts** in the details panel
+2. Use **Pause all alerts / Resume all alerts**, choose metrics and set thresholds as needed
 3. Monitors: new requests, included spend, Cursor Models %, Other Models %, On-Demand spend, total tokens
-4. A threshold of `0` means any positive increase fires an alert
+4. A threshold of `0` means any positive increase fires an alert. Inputs identify requests, USD, percentage points or tokens, and reject blank, non-finite, negative or above-`1e12` values
 
 > Thresholds are the **positive delta between consecutive successful polls** for the same account and billing cycle, not a lifetime or absolute cap. Example: `onDemandSpending = 1.0` fires when on-demand spend rises by $1.00 or more between those polls.
 
@@ -430,13 +450,13 @@ Changing the account or billing cycle resets the alert baseline. The first succe
 
 ## Allowance alerts, Today and Diagnostics
 
-**Allowance alerts:** on an individual account the card shows the Cursor Models and Other Models percentages. Each pool notifies once at 50%, 80% and 100%, without a dollar amount. A pool with no percentage does not notify. **Configure Amount Alert** in the panel, or the same command in the Command Palette, can still set a separate dollar alert: choose **On-Demand** (default) or **Included usage**, then enter a USD amount with up to two decimal places. These are separate API amounts; the extension does not add them together. `0` disables only that amount alert. Both settings apply globally, and `alertEnabled` controls the allowance alerts and the amount alert.
+**Allowance alerts:** on an individual account the card shows the Cursor Models and Other Models percentages. Each pool notifies once at 50%, 80% and 100%, without a dollar amount. A pool with no percentage does not notify. **Settings → Configure Amount Alert** in the panel, or the same command in the Command Palette, can still set a separate dollar alert: choose **On-Demand** (default) or **Included usage**, then enter a USD amount with up to two decimal places. These are separate API amounts; the extension does not add them together. `0` disables only that amount alert. Both settings apply globally, and `alertEnabled` controls the allowance alerts and the amount alert.
 
 Pool percentages and the amount alert use the current billing-cycle value. Each 50%, 80% and 100% milestone is remembered across reloads. If one poll reaches several new levels, only the highest is notified and lower levels are considered reached. The two pools keep separate records. Configuring an amount alert below current usage can notify immediately. A new account, billing cycle, amount or cost basis starts a separate milestone record. Up to 100 recent combinations are retained locally as hashed scope keys and reached levels; session tokens are not stored in this record. A missing dollar amount or invalid cycle dates suppress that amount alert; pool percentages still notify.
 
 **Today:** the details panel shows cost, tokens, request count and the top three models by tokens. “Today” uses the computer’s local timezone, limited to the current billing cycle and the last fetched snapshot. The status-bar tooltip includes today’s tokens and requests. The card sums positive per-event cents. A today total of zero is labeled “API did not return a cost”. If no event included a cost field, it stays “Cost unavailable”. Partially priced or incomplete history is labeled, and event costs may differ from the invoice. Refresh the details panel to fetch more history and update these cards.
 
-**Diagnostics:** use **Connection Diagnostics** in the panel or **Show Connection Diagnostics** in the Command Palette. The output report includes the last-used authentication source (local session / manual token / unavailable), last attempt and successful fetch, summary/events/model endpoint results, consecutive failures, current polling interval and cached-history completeness. It displays no token, cookie or raw account ID and sends no report anywhere. The report is a snapshot: refresh usage and reopen diagnostics for new results. A timed-out poll can leave endpoint results unknown.
+**Diagnostics:** use **Settings → Connection Diagnostics** in the panel or **Show Connection Diagnostics** in the Command Palette. The output report includes the last-used authentication source (local session / manual token / unavailable), last attempt and successful fetch, summary/events/model endpoint results, consecutive failures, current polling interval and cached-history completeness. It displays no token, cookie or raw account ID and sends no report anywhere. The report is a snapshot: refresh usage and reopen diagnostics for new results. A timed-out poll can leave endpoint results unknown.
 
 ## FAQ
 
@@ -473,12 +493,24 @@ Use Node.js 20 or later and npm.
 ```bash
 npm install
 npm test
-npx @vscode/vsce package --no-dependencies
+mkdir -p vsix
+npx @vscode/vsce package --no-dependencies --out vsix/cursor-token-usage-1.1.5.vsix
 ```
 
 `npm test` compiles the extension and runs regression tests with simulated API responses; it does not access a real Cursor account. Packaging also compiles automatically and excludes test files.
 
-This version produces `cursor-token-usage-1.1.4.vsix`. Install it, then run **Developer: Reload Window**. Building locally does not publish the package to Open VSX or GitHub Releases.
+This version produces `cursor-token-usage-1.1.5.vsix`. Install it, then run **Developer: Reload Window**. Building locally does not publish the package to Open VSX or GitHub Releases.
+
+## Changelog (1.1.5)
+
+- Keep three overview cards and compact C / O percentages; show the plan and billing period in the header, the reset countdown below allowances, and full pool names and ring mapping on hover or keyboard focus
+- Clarify requests, known costs and cycle tokens; keep unknown allowances neutral, missing costs unavailable and missing dates unknown when history is incomplete
+- Use shape-preserving curves through measured daily points without artificial peaks, dips or negative values; break at unknown dates while retaining stacked bars and all three metrics
+- Keep equal-height Refresh and Settings controls; group menu actions with thin separators, theme-aware arrows, hover and focus states, Escape and outside-click dismissal
+- Show refresh progress and coalesce duplicate requests; opening details mid-refresh still fetches history, while panel refresh restores scroll and button focus and preserves valid filters
+- Restore short trend and model subtitles; show Clear filters only when needed, use a subdued daily-table disclosure, and support keyboard model filtering and focused details
+- Improve narrow panels, local table scrolling and reduced-motion support; clarify pause/resume, delta units and threshold validation in alert settings
+- Update English and Chinese listing copy, instructions and UI examples; 51 regression tests cover missing data, concurrent refreshes, curve bounds and billing-period display
 
 ## Changelog (1.1.4)
 

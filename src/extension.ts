@@ -25,6 +25,8 @@ let mainStatusBar: vscode.StatusBarItem;
 let extensionContext: vscode.ExtensionContext;
 let windowFocused = true;
 let suppressStale = false;
+let refreshTask: Promise<void> | undefined;
+let refreshNeedsHistory = false;
 let budgetMonitor: BudgetMonitor;
 let diagnosticsChannel: vscode.OutputChannel;
 
@@ -157,15 +159,30 @@ async function ensureSessionConsent(): Promise<void> {
   setAutoReadEnabled(false);
 }
 
-async function refresh(): Promise<void> {
+function refresh(): Promise<void> {
+  if (UsagePanel.current) refreshNeedsHistory = true;
+  if (refreshTask) {
+    UsagePanel.current?.setRefreshing(true);
+    return refreshTask;
+  }
+  refreshNeedsHistory = !!UsagePanel.current;
   suppressStale = true;
   mainStatusBar.text = `${STATUS_ICON} …`;
-  try {
-    await tracker.poll(true, { fullEvents: !!UsagePanel.current });
-    UsagePanel.current?.refresh();
-  } finally {
-    suppressStale = false;
-  }
+  UsagePanel.current?.setRefreshing(true);
+  refreshTask = (async () => {
+    try {
+      const fullEvents = refreshNeedsHistory;
+      await tracker.poll(true, { fullEvents });
+      // Opening details during a status-only refresh still needs full history.
+      if (!fullEvents && refreshNeedsHistory) await tracker.poll(true, { fullEvents: true });
+    } finally {
+      suppressStale = false;
+      refreshTask = undefined;
+      UsagePanel.current?.setRefreshing(false);
+      UsagePanel.current?.refresh();
+    }
+  })();
+  return refreshTask;
 }
 
 function recreateStatusBar(): void {
@@ -420,8 +437,8 @@ async function configureAlerts(): Promise<void> {
     [
       {
         label: config.get("alertEnabled", true)
-          ? vscode.l10n.t("Disable alerts")
-          : vscode.l10n.t("Enable alerts"),
+          ? vscode.l10n.t("Pause all alerts")
+          : vscode.l10n.t("Resume all alerts"),
         id: "toggle",
       },
       { label: vscode.l10n.t("Select monitoring items"), id: "items" },
@@ -465,11 +482,15 @@ async function configureAlerts(): Promise<void> {
   const pick = await vscode.window.showQuickPick(keys, { placeHolder: vscode.l10n.t("Select threshold to configure") });
   if (!pick) return;
   const current = config.get<number>(`alertThreshold.${pick.id}`, 0);
+  const unit = pick.id === "cursorModels" || pick.id === "otherModels"
+    ? vscode.l10n.t("percentage points")
+    : pick.id === "overallSpending" || pick.id === "onDemandSpending"
+      ? "USD" : pick.id === "newSession" ? vscode.l10n.t("requests") : "Token";
   const input = await vscode.window.showInputBox({
-    prompt: `${pick.label} ${vscode.l10n.t("threshold")}`,
+    prompt: vscode.l10n.t("{0}: increase between successful checks ({1}). 0 alerts on any increase.", pick.label, unit),
     value: String(current),
     validateInput: (v) =>
-      Number.isNaN(Number(v)) || Number(v) < 0
+      !v.trim() || !Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1e12
         ? vscode.l10n.t("Please enter a number between {0} and {1}", 0, 1e12)
         : null,
   });

@@ -408,8 +408,13 @@ test('pool milestones alert each included pool once and ignore a missing percent
     displayMode: 'overall', overallUsedCents: 9600, overallLimitCents: 10000,
     cursorModelsPercent: 90, otherModelsPercent: 10,
   }));
-  assert.equal(mixed.length, 1);
-  assert.equal(mixed[0].pool, 'cursorModels');
+  assert.equal(mixed.length, 0); // The same pool already reached 100% above.
+  const fresh = await new BudgetMonitor(memoryState()).checkPools(snapshot({
+    displayMode: 'overall', overallUsedCents: 9600, overallLimitCents: 10000,
+    cursorModelsPercent: 90, otherModelsPercent: 10,
+  }));
+  assert.equal(fresh.length, 1);
+  assert.equal(fresh[0].pool, 'cursorModels');
 });
 test('today respects local midnight, second timestamps, billing cycle and top-model ordering', () => {
   const { summarizeToday } = load('today');
@@ -491,10 +496,10 @@ test('recent usage table shows API cost next to tokens and labels a zero as not 
   assert.match(eventsTable, /<td class="num">168000<\/td>\s*<td class="num">168<\/td>/);
   assert.equal(eventsTable.split('class="num missing">API did not return a cost').length - 1, 2);
   assert.match(html, /data-cmd="exportCsv"/);
-  assert.match(html, /Click a model row to filter the trend/);
+  assert.match(html, /aria-label="Filter trend by grok"/);
   assert.doesNotMatch(html, /id="model-table"/);
   assert.match(html, /class="stat-pill">Requests<strong>3<\/strong>/);
-  assert.match(html, /class="stat-pill">Cost<strong>168<\/strong>/);
+  assert.match(html, /class="stat-pill" title="Cost missing for 2">Known cost<strong>168<\/strong>/);
   assert.match(html, /id="model-metric"[\s\S]*value="token"/);
   assert.match(html, /class="row-tip"[^>]*>[\s\S]*Input 168000[\s\S]*Output 0[\s\S]*Cache 0/);
 });
@@ -612,12 +617,12 @@ test('budget and diagnostic commands are wired to notifications, global settings
 });
 
 test('collapsed cards retain partial-data warnings and budget progress without hiding trend', () => {
-  const { view } = panelFixture({ snap: snapshot({ onDemandUsedCents: 8200 }), config: { budgetAmount: 100 } });
+  const { view } = panelFixture({ snap: snapshot({ onDemandUsedCents: 8200, cursorModelsPercent: 0, otherModelsPercent: 0 }), config: { budgetAmount: 100 } });
   const html = view.webview.html;
   assert.match(html, /<details class="collapsible" data-section="today">/);
   assert.match(html, /<details class="collapsible" data-section="budget">/);
   assert.match(html, />Allowance alerts</);
-  const summaries = [...html.matchAll(/<summary>([\s\S]*?)<\/summary>/g)].map(match => match[1]);
+  const summaries = [...html.matchAll(/data-section="(?:today|budget)">\s*<summary>([\s\S]*?)<\/summary>/g)].map(match => match[1]);
   assert.match(summaries[0], /Cost unavailable.*tokens.*Partial data/);
   assert.match(summaries[1], /8200 \/ 10000.*82/);
   assert.match(summaries[1], /var\(--warn\)/);
@@ -634,7 +639,7 @@ test('collapsed cards retain partial-data warnings and budget progress without h
   assert.match(html, /class="face-tip"/);
   assert.match(html, /Included usage is comfortable/);
   assert.match(html, />Model usage</);
-  assert.match(html, /class="hero-main"/);
+  assert.match(html, /class="pool-values"/);
   assert.match(html, /option value="cursor"/);
   assert.match(html, /option value="other"/);
   const paused = panelFixture({ snap: snapshot({ onDemandUsedCents: 11000 }), config: { budgetAmount: 100, alertEnabled: false } });
@@ -712,7 +717,7 @@ test('folding, chart filters and resize share state without overwriting each oth
   assert.equal(state.model, 'model');
   assert.equal(state.from, payload.minDay);
   assert.equal(state.sections.today, false);
-  assert.equal(posted[0].command, 'section');
+  assert.equal(posted.find(message => message.command === 'section').section, 'today');
   from.value = payload.maxDay; from.handlers.change();
   select.value = ''; select.handlers.change();
   assert.equal(state.sections.today, false);
@@ -724,4 +729,213 @@ test('folding, chart filters and resize share state without overwriting each oth
   assert.match(chart.innerHTML, /viewBox="0 0 344 300"/);
   assert.equal(state.from, payload.maxDay);
   assert.equal(state.sections.today, false);
+});
+
+function interactivePanel(snap, saved = {}) {
+  const fixture = panelFixture({ snap });
+  const html = fixture.view.webview.html;
+  let state = saved;
+  const posted = [], listeners = {}, hits = [];
+  function element(extra = {}) {
+    return { handlers: {}, addEventListener(type, callback) { this.handlers[type] = callback; },
+      setAttribute() {}, querySelectorAll: () => [], ...extra };
+  }
+  const payload = JSON.parse(html.match(/id="trend-data">([^<]+)<\/script>/)[1]);
+  const attrs = html.match(/id="trend-i18n"([\s\S]*?)><\/span>/)[1];
+  const dataset = Object.fromEntries([...attrs.matchAll(/data-([a-z-]+)="([^"]*)"/g)].map(([, key, value]) => [
+    key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value.replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+  ]));
+  const chart = element({ clientWidth: 640, innerHTML: '', scrollIntoView() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 300 }),
+    querySelectorAll(selector) {
+      if (selector !== '.hit') return [];
+      hits.length = 0;
+      for (const [, index] of this.innerHTML.matchAll(/class="hit" data-i="(\d+)"/g)) hits.push(element({ getAttribute: () => index }));
+      return hits;
+    } });
+  const refresh = element({ dataset: { cmd: 'refresh', label: 'Refresh', loading: 'Refreshing' }, disabled: false });
+  const nodes = {
+    'trend-data': { textContent: JSON.stringify(payload) }, 'trend-i18n': { dataset },
+    'trend-chart': chart, 'daily-data': {}, 'trend-range': {}, 'trend-legend': {}, 'filter-status': {},
+    'trend-model': element({ options: [{ value: '' }, ...payload.models.map(value => ({ value }))], value: '', focus() {} }),
+    'trend-usage': element(), 'trend-metric': element(), 'trend-from': element(), 'trend-to': element(),
+    'trend-reset': element(), 'chart-tip': { style: {}, offsetWidth: 160, offsetHeight: 80 },
+    'refresh-button': refresh, 'refresh-status': {}, 'stale-banner': {}, 'error-banner': {},
+  };
+  vm.runInNewContext(html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1], {
+    acquireVsCodeApi: () => ({ getState: () => state, setState: next => { state = next; }, postMessage: message => posted.push(message) }),
+    window: { addEventListener: (type, callback) => { listeners[type] = callback; } },
+    document: { getElementById: id => nodes[id], querySelectorAll: selector => selector === '[data-cmd]' ? [refresh] : [],
+      addEventListener: (type, callback) => { listeners[type] = callback; } },
+  });
+  return { ...fixture, nodes, hits, posted, listeners, state: () => state };
+}
+
+test('unknown allowances stay neutral while confirmed zero and known high usage keep their meaning', () => {
+  const unknown = panelFixture().view.webview.html;
+  assert.match(unknown, /\(\?\)/);
+  assert.doesNotMatch(unknown, /class="ring-fg"/);
+  assert.doesNotMatch(unknown, /Included usage is comfortable/);
+  const partial = panelFixture({ snap: snapshot({ cursorModelsPercent: 20 }) }).view.webview.html;
+  assert.match(partial, /\(\?\)/);
+  const high = panelFixture({ snap: snapshot({ otherModelsPercent: 95 }) }).view.webview.html;
+  assert.match(high, /\(>_<\)/);
+  const zero = panelFixture({ snap: snapshot({ cursorModelsPercent: 0, otherModelsPercent: 0 }) }).view.webview.html;
+  assert.match(zero, /Included usage is comfortable/);
+  const unlimited = panelFixture({ snap: snapshot({ isUnlimited: true }) }).view.webview.html;
+  assert.match(unlimited, /Included usage is comfortable/);
+  assert.doesNotMatch(unlimited, /Some allowance data is unavailable/);
+});
+
+test('incomplete dates and withheld costs remain unknown in chart, tooltip and daily data', () => {
+  const usage = snapshot({ events: [
+    { ...event(new Date(2026, 8, 1, 12).getTime(), 'grok'), totalCents: 100 },
+    { ...event(new Date(2026, 8, 3, 12).getTime(), 'grok'), totalCents: 0 },
+  ] });
+  const partial = interactivePanel(usage, { from: '2026-09-01', to: '2026-09-03' });
+  const unknownRow = partial.nodes['daily-data'].innerHTML.match(/<tr><th scope="row">2026-09-02([\s\S]*?)<\/tr>/)[1];
+  assert.match(unknownRow, /usage is unknown/);
+  assert.doesNotMatch(unknownRow, /<td>0<\/td>/);
+  const path = partial.nodes['trend-chart'].innerHTML.match(/<path d="([^"]*)"/)[1];
+  assert.equal((path.match(/ M /g) || []).length, 2);
+  assert.doesNotMatch(path, /[LC]/); // No interpolation or bridge across the unknown day.
+  partial.nodes['trend-metric'].value = 'cost';
+  partial.nodes['trend-metric'].handlers.change();
+  partial.hits[2].handlers.mousemove({ clientX: 100, clientY: 100 });
+  assert.match(partial.nodes['chart-tip'].innerHTML, /API did not return cost/);
+  assert.doesNotMatch(partial.nodes['chart-tip'].innerHTML, /\$0\.00/);
+  assert.match(partial.nodes['chart-tip'].innerHTML, /Cost missing for 1/);
+  const complete = interactivePanel({ ...usage, eventsComplete: true }, { from: '2026-09-01', to: '2026-09-03' });
+  const knownRow = complete.nodes['daily-data'].innerHTML.match(/<tr><th scope="row">2026-09-02([\s\S]*?)<\/tr>/)[1];
+  assert.match(knownRow, /<td>0<\/td>/);
+  assert.match(knownRow, /Complete data/);
+});
+
+test('model actions resolve conflicting pools and clearing filters preserves metric and other state', () => {
+  const fixture = interactivePanel(snapshot({ events: [event(new Date(2026, 8, 1, 12).getTime(), 'claude')] }),
+    { usage: 'cursor', metric: 'requests', sections: { today: true } });
+  fixture.listeners.click({ target: { closest: () => ({ getAttribute: () => 'claude' }) } });
+  assert.equal(fixture.state().model, 'claude');
+  assert.equal(fixture.state().usage, 'all');
+  assert.match(fixture.nodes['filter-status'].textContent, /claude/);
+  fixture.nodes['trend-reset'].handlers.click();
+  assert.equal(fixture.state().model, '');
+  assert.equal(fixture.state().usage, 'all');
+  assert.equal(fixture.state().metric, 'requests');
+  assert.equal(fixture.state().sections.today, true);
+  fixture.nodes['trend-from'].value = '1900-01-01';
+  fixture.nodes['trend-from'].handlers.change();
+  assert.equal(fixture.state().from, '2026-09-01');
+  fixture.nodes['trend-to'].value = '2099-12-31';
+  fixture.nodes['trend-to'].handlers.change();
+  assert.equal(fixture.state().to, '2026-10-01');
+});
+
+test('refresh gives immediate feedback, prevents duplicate messages and clears after completion', () => {
+  const fixture = interactivePanel(snapshot());
+  const button = fixture.nodes['refresh-button'];
+  button.handlers.click(); button.handlers.click();
+  assert.equal(button.disabled, true);
+  assert.equal(button.textContent, 'Refreshing');
+  assert.equal(fixture.posted.filter(message => message.command === 'refresh').length, 1);
+  fixture.listeners.message({ data: { command: 'refreshing', refreshing: false } });
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, 'Refresh');
+  fixture.panel.setRefreshing(true);
+  fixture.receive({ command: 'ready' });
+  fixture.panel.refresh();
+  assert.match(fixture.view.webview.html, /aria-busy="true" disabled/);
+});
+
+test('shared refresh coalesces commands but upgrades to full history when details open mid-request', async () => {
+  const vscode = vscodeMock();
+  const commands = new Map(), calls = [], busy = [];
+  const pending = deferred();
+  let blockNext = false, renders = 0;
+  vscode.StatusBarAlignment = { Left: 1, Right: 2 };
+  vscode.window.createStatusBarItem = () => ({ show() {}, hide() {}, dispose() {} });
+  vscode.window.onDidChangeWindowState = () => ({});
+  vscode.workspace.onDidChangeConfiguration = () => ({});
+  vscode.commands = { registerCommand: (id, callback) => { commands.set(id, callback); return {}; } };
+  class Tracker {
+    constructor() { this.lastSnapshot = snapshot(); this.lastError = null; this.dataWarning = null; this.consecutiveFailures = 0; }
+    poll(_, options = {}) {
+      calls.push(!!options.fullEvents);
+      if (blockNext) { blockNext = false; return pending.promise; }
+      return Promise.resolve(true);
+    }
+  }
+  const panel = { setRefreshing: value => busy.push(value), refresh: () => { renders++; } };
+  const UsagePanel = { current: undefined, show() { this.current = panel; return panel; } };
+  const extension = load('extension', {
+    './api': { initSecretStorage() {} }, './credentials': { setAutoReadEnabled() {} },
+    './tracker': { UsageTracker: Tracker }, './panel': { UsagePanel },
+    './treeView': { formatPct: String, formatTokens: String, membershipLabel: String },
+  }, vscode, { setTimeout: () => 1, clearTimeout() {} });
+  extension.activate({ secrets: {}, subscriptions: [], globalState: { get: () => 'denied' } });
+  await new Promise(resolve => setImmediate(resolve));
+  calls.length = 0; blockNext = true;
+  const first = commands.get('cursor-token-usage.refresh')();
+  assert.equal(commands.get('cursor-token-usage.refresh')(), first);
+  commands.get('cursor-token-usage.showDetails')();
+  assert.deepEqual(calls, [false]);
+  pending.resolve(true);
+  await first;
+  assert.deepEqual(calls, [false, true]);
+  assert.equal(renders, 1);
+  assert.equal(busy.at(-1), false);
+  await commands.get('cursor-token-usage.refresh')();
+  assert.deepEqual(calls, [false, true, true]);
+  assert.deepEqual(busy.slice(-2), [true, false]);
+  extension.deactivate();
+});
+
+test('trend curves pass through daily totals without overshoot for every metric', () => {
+  const counts = [0, 50, 0, 0, 40, 1, 2, 30, 30, 30, 0];
+  const events = counts.flatMap((count, day) => Array.from({ length: count }, () => ({
+    ...event(new Date(2026, 8, day + 1, 12).getTime(), 'grok'), inputTokens: 1, totalTokens: 1, totalCents: 1,
+  })));
+  for (const metric of ['token', 'requests', 'cost']) {
+    const fixture = interactivePanel(snapshot({ events, eventsComplete: true }),
+      { from: '2026-09-01', to: '2026-09-11', metric });
+    const svg = fixture.nodes['trend-chart'].innerHTML;
+    const path = svg.match(/<path d="([^"]*)"/)[1];
+    const commands = [...path.matchAll(/([MC])([^MC]+)/g)].map(([, kind, coords]) => ({ kind, coords: coords.trim().split(/\s+/).map(Number) }));
+    const dots = [...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/g)].map(([, x, y]) => [Number(x), Number(y)]);
+    assert.equal(commands.length, counts.length);
+    assert.equal(commands[0].kind, 'M');
+    assert.deepEqual(commands[0].coords, dots[0]);
+    for (let i = 1; i < commands.length; i++) {
+      assert.equal(commands[i].kind, 'C');
+      const [x1, y1, x2, y2, x3, y3] = commands[i].coords;
+      const [x0, y0] = dots[i - 1];
+      assert.deepEqual([x3, y3], dots[i]);
+      assert.ok(x0 < x1 && x1 < x2 && x2 < x3);
+      let previous = y0;
+      for (let step = 0; step <= 100; step++) {
+        const t = step / 100, u = 1 - t;
+        const y = u ** 3 * y0 + 3 * u ** 2 * t * y1 + 3 * u * t ** 2 * y2 + t ** 3 * y3;
+        assert.ok(y >= Math.min(y0, y3) - 1e-9 && y <= Math.max(y0, y3) + 1e-9, `${metric}: cubic overshoot`);
+        assert.ok(y3 >= y0 ? y >= previous - 1e-9 : y <= previous + 1e-9, `${metric}: artificial extremum`);
+        previous = y;
+      }
+    }
+  }
+});
+
+test('trend curves end and restart on each side of an unknown date', () => {
+  const fixture = interactivePanel(snapshot({ events: [1, 2, 4, 5].map(day => ({
+    ...event(new Date(2026, 8, day, 12).getTime()), inputTokens: day, totalTokens: day,
+  })) }), { from: '2026-09-01', to: '2026-09-05' });
+  const path = fixture.nodes['trend-chart'].innerHTML.match(/<path d="([^"]*)"/)[1];
+  assert.deepEqual(path.match(/[MC]/g), ['M', 'C', 'M', 'C']);
+});
+
+test('header shows the billing period and allowance card owns the reset countdown', () => {
+  const html = panelFixture({ snap: snapshot({ billingCycleStart: '2026-12-10T00:00:00Z', billingCycleEnd: '2027-01-10T00:00:00Z' }) }).view.webview.html;
+  const header = html.match(/<header>([\s\S]*?)<\/header>/)[1];
+  assert.match(header, /Cycle: 2026-12-10 – 2027-01-10/);
+  assert.doesNotMatch(header, /Reset in:/);
+  assert.equal((html.match(/<p class="hero-sub">Reset in:/g) || []).length, 1);
+  const invalid = panelFixture({ snap: snapshot({ billingCycleStart: '', billingCycleEnd: 'invalid' }) }).view.webview.html;
+  assert.doesNotMatch(invalid, /NaN|<p class="hero-sub">Reset in:|Cycle: invalid/);
 });
